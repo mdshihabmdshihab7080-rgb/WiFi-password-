@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ওয়াই-ফাই কানেক্ট - ইউজার</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4facfe;
+            --secondary-color: #00f2fe;
+            --bg-color: #f0f2f5;
+            --card-bg: #ffffff;
+            --text-color: #333;
+            --text-light: #777;
+            --success: #28a745;
+            --shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg-color); color: var(--text-color); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* === লক স্ক্রিন === */
+        #lock-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 9999; transition: transform 0.5s ease-in-out;
+        }
+        .lock-card {
+            background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px);
+            padding: 40px 30px; border-radius: 20px; text-align: center;
+            width: 90%; max-width: 350px; box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .lock-icon { font-size: 4rem; color: white; margin-bottom: 20px; }
+        .lock-title { color: white; font-size: 1.5rem; margin-bottom: 10px; font-weight: bold; }
+        .input-group { position: relative; margin-bottom: 20px; }
+        .pass-input {
+            width: 100%; padding: 15px 20px; padding-right: 50px;
+            border-radius: 30px; border: 2px solid rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.9); font-size: 1.2rem; text-align: center;
+            outline: none; transition: all 0.3s;
+        }
+        .pass-input:focus { border-color: var(--primary-color); box-shadow: 0 0 10px rgba(79, 172, 254, 0.5); }
+        .toggle-pass { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: #555; cursor: pointer; }
+        .unlock-btn {
+            background: var(--success); color: white; border: none;
+            width: 100%; padding: 15px; border-radius: 30px; font-size: 1.1rem;
+            font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        .error-msg { color: #ffcccc; margin-top: 15px; font-size: 0.9rem; height: 20px; opacity: 0; transition: opacity 0.3s; }
+        .shake { animation: shake 0.5s; }
+        @keyframes shake {
+            0% { transform: translateX(0); } 25% { transform: translateX(-10px); } 50% { transform: translateX(10px); } 75% { transform: translateX(-10px); } 100% { transform: translateX(0); }
+        }
+
+        /* === মেইন অ্যাপ === */
+        #main-app { display: none; height: 100%; flex-direction: column; }
+        header {
+            background: linear-gradient(to right, var(--primary-color), var(--secondary-color));
+            padding: 20px; text-align: center; color: white; box-shadow: 0 2px 10px rgba(0,0,0,0.1); z-index: 10; flex-shrink: 0;
+        }
+        header h1 { font-size: 1.5rem; }
+        main { flex: 1; overflow-y: auto; padding: 20px; padding-bottom: 90px; position: relative; }
+
+        /* অ্যাড কন্টেইনার */
+        .ad-container {
+            background: white; border-radius: 10px; height: 120px; width: 100%; margin-bottom: 25px;
+            box-shadow: var(--shadow); text-align: center; overflow: hidden; position: relative; border: 1px solid #eee;
+        }
+        .ad-scroll-wrapper { width: 100%; height: 100%; overflow-x: auto; display: flex; align-items: center; padding: 10px; scrollbar-width: none; }
+        .ad-scroll-wrapper::-webkit-scrollbar { display: none; }
+        #ad-slot { min-width: 100%; display: flex; justify-content: center; align-items: center; height: 100%; }
+        #ad-slot iframe { max-width: none !important; }
+        .ad-label { position: absolute; top: 2px; left: 5px; font-size: 0.6rem; color: var(--text-light); background: rgba(255,255,255,0.9); padding: 2px 5px; border-radius: 3px; z-index: 5; }
+
+        /* লিস্ট এবং কার্ড */
+        .page { display: none; animation: fadeIn 0.3s ease-in-out; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .wifi-list { list-style: none; }
+        .wifi-item {
+            background: var(--card-bg); border-radius: 12px; padding: 15px 20px; margin-bottom: 15px;
+            display: flex; align-items: center; justify-content: space-between; box-shadow: var(--shadow);
+            cursor: pointer; border-left: 5px solid var(--primary-color); transition: transform 0.2s;
+        }
+        .wifi-item:active { transform: scale(0.98); }
+        .wifi-info { display: flex; align-items: center; gap: 15px; }
+        .wifi-icon { font-size: 1.5rem; color: var(--primary-color); }
+        .wifi-name { font-weight: 600; font-size: 1.1rem; }
+        .view-btn { background: var(--primary-color); color: white; border: none; padding: 8px 16px; border-radius: 20px; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+
+        /* প্রোফাইল পেজ */
+        .profile-card {
+            background: white; padding: 30px; border-radius: 15px;
+            text-align: center; box-shadow: var(--shadow);
+        }
+        .avatar {
+            width: 100px; height: 100px; border-radius: 50%; margin-bottom: 15px;
+            border: 3px solid var(--primary-color); object-fit: cover;
+        }
+        .stats { display: flex; justify-content: space-around; margin-top: 20px; border-top: 1px solid #eee; padding-top: 20px; }
+        .logout-btn {
+            background: #ff4757; color: white; border: none; padding: 12px 25px;
+            border-radius: 8px; margin-top: 20px; width: 100%; font-weight: 600; cursor: pointer;
+        }
+
+        /* মডাল */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6);
+            display: flex; align-items: center; justify-content: center; z-index: 2000;
+            opacity: 0; visibility: hidden; transition: all 0.3s ease; backdrop-filter: blur(3px);
+        }
+        .modal-overlay.open { opacity: 1; visibility: visible; }
+        .modal-content {
+            background: white; width: 90%; max-width: 350px; border-radius: 20px; padding: 30px; text-align: center;
+            transform: scale(0.8); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.2);
+        }
+        .modal-overlay.open .modal-content { transform: scale(1); }
+        .password-display {
+            background: #f8f9fa; border: 2px dashed var(--primary-color); padding: 15px; border-radius: 10px;
+            font-size: 1.5rem; font-weight: bold; color: #333; letter-spacing: 2px; margin: 20px 0; user-select: all;
+        }
+        .copy-btn {
+            background: var(--primary-color); color: white; border: none; padding: 12px 25px;
+            border-radius: 25px; font-size: 1rem; font-weight: 600; cursor: pointer; width: 100%; margin-bottom: 10px;
+        }
+
+        /* বটম নেভিগেশন */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; width: 100%; background: white; display: flex;
+            justify-content: space-around; padding: 15px 0; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); z-index: 100;
+        }
+        .nav-item { display: flex; flex-direction: column; align-items: center; color: var(--text-light); cursor: pointer; transition: color 0.3s; }
+        .nav-item i { font-size: 1.4rem; margin-bottom: 5px; }
+        .nav-item.active { color: var(--primary-color); }
+
+        /* লোডার */
+        .loader { display: none; text-align: center; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <!-- লক স্ক্রিন -->
+    <div id="lock-screen">
+        <div class="lock-card">
+            <i class="fas fa-user-shield lock-icon"></i>
+            <h2 class="lock-title">অ্যাপ লক</h2>
+            <div class="input-group">
+                <input type="password" id="app-pass" class="pass-input" placeholder="পাসওয়ার্ড লিখুন">
+                <i class="fas fa-eye toggle-pass" id="togglePass" onclick="togglePassword()"></i>
+            </div>
+            <button class="unlock-btn" onclick="checkPassword()">
+                <i class="fas fa-unlock-alt"></i> আনলক করুন
+            </button>
+            <p class="error-msg" id="error-msg">ভুল পাসওয়ার্ড!</p>
+        </div>
+    </div>
+
+    <!-- মেইন অ্যাপ -->
+    <div id="main-app">
+        <header><h1><i class="fas fa-wifi"></i> ওয়াই-ফাই কানেক্ট</h1></header>
+
+        <main>
+            <!-- হোম পেজ -->
+            <section id="home-page" class="page active">
+                <div class="ad-container">
+                    <span class="ad-label">বিজ্ঞাপন</span>
+                    <div class="ad-scroll-wrapper">
+                        <div id="ad-slot">
+                             <script>
+                              atOptions = { 'key' : 'e91a4a48ec97b753feaaef5fb668f32d', 'format' : 'iframe', 'height' : 90, 'width' : 728, 'params' : {} };
+                            </script>
+                            <script src="https://www.highperformanceformat.com/e91a4a48ec97b753feaaef5fb668f32d/invoke.js"></script>
+                        </div>
+                    </div>
+                </div>
+
+                <h2 style="margin-bottom: 15px; font-size: 1.2rem; color: var(--text-light);">নিকটবর্তী নেটওয়ার্কসমূহ</h2>
+                
+                <div class="loader" id="loader"><i class="fas fa-spinner fa-spin"></i> লোড হচ্ছে...</div>
+                
+                <ul class="wifi-list" id="wifi-list-container">
+                    <!-- জাভাস্ক্রিপ্ট দিয়ে লিস্ট আসবে -->
+                </ul>
+            </section>
+
+            <!-- প্রোফাইল পেজ -->
+            <section id="profile-page" class="page">
+                <div class="profile-card">
+                    <img src="https://picsum.photos/seed/biplod/200/200" alt="Profile" class="avatar">
+                    <h2 class="profile-name">Md Shihab</h2>
+                    <p class="profile-email">Admin Shihab Wifi</p>
+                    <div class="stats">
+                        <div class="stat-box">
+                            <h3 id="stat-count">0</h3>
+                            <p>নেটওয়ার্ক</p>
+                        </div>
+                        <div class="stat-box">
+                            <h3>100%</h3>
+                            <p>আপটাইম</p>
+                        </div>
+                    </div>
+                    <button class="logout-btn" onclick="logout()">
+                        <i class="fas fa-sign-out-alt"></i> লগআউট (লক করুন)
+                    </button>
+                </div>
+            </section>
+        </main>
+
+        <!-- মডাল -->
+        <div id="passwordModal" class="modal-overlay">
+            <div class="modal-content">
+                <div style="font-size: 3rem; color: var(--primary-color); margin-bottom: 15px;"><i class="fas fa-key"></i></div>
+                <h3 id="modalWifiName">WiFi Name</h3>
+                <div class="password-display" id="modalPassword">1234</div>
+                <button class="copy-btn" onclick="copyFromModal()">পাসওয়ার্ড কপি করুন</button>
+                <button style="background:none; border:none; color:#666; cursor:pointer;" onclick="closePasswordModal()">বন্ধ করুন</button>
+            </div>
+        </div>
+
+        <!-- বটম নেভিগেশন -->
+        <nav class="bottom-nav">
+            <div class="nav-item active" onclick="switchTab('home')">
+                <i class="fas fa-home"></i>
+                <span>হোম</span>
+            </div>
+            <div class="nav-item" onclick="switchTab('profile')">
+                <i class="fas fa-user-circle"></i>
+                <span>প্রোফাইল</span>
+            </div>
+        </nav>
+    </div>
+
+    <!-- ফায়ারবেস SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+        // === এখানে আপনার ফায়ারবেস কনফিগ দিন ===
+             const firebaseConfig = {
+  apiKey: "AIzaSyDAcePspWVMCG4GYHsrj6oy3KGMLXKlgO0",
+  authDomain: "free-fire-2d12b.firebaseapp.com",
+  databaseURL: "https://free-fire-2d12b-default-rtdb.firebaseio.com",
+  projectId: "free-fire-2d12b",
+  storageBucket: "free-fire-2d12b.firebasestorage.app",
+  messagingSenderId: "593516601140",
+  appId: "1:593516601140:web:02530daa15682db5870f61"
+};
+
+
+        // ফায়ারবেস ইনিশিয়ালাইজ
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const wifiRef = ref(db, 'wifi_networks');
+        const settingsRef = ref(db, 'settings/app_password');
+
+        // ভেরিয়েবল
+        let currentPassword = "";
+        let wifiCount = 0;
+        let globalCorrectPass = "3737"; // ডিফল্ট পাসওয়ার্ড (ফায়ারবেস ডাটা লোড হওয়ার আগে)
+
+        // ফায়ারবেস থেকে সেটিংস (পাসওয়ার্ড) লোড করা
+        onValue(settingsRef, (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                globalCorrectPass = data; // ফায়ারবেস থেকে নতুন পাসওয়ার্ড আপডেট
+            }
+        });
+
+        // ওয়াইফাই লিস্ট রিয়েল-টাইমে লোড করা
+        onValue(wifiRef, (snapshot) => {
+            const listContainer = document.getElementById('wifi-list-container');
+            const loader = document.getElementById('loader');
+            const statCount = document.getElementById('stat-count');
+            
+            listContainer.innerHTML = ""; 
+            loader.style.display = 'none';
+
+            const data = snapshot.val();
+            if (data) {
+                const wifiArray = Object.entries(data).reverse();
+                wifiCount = wifiArray.length;
+                statCount.innerText = wifiCount;
+
+                wifiArray.forEach(([key, wifi]) => {
+                    const li = document.createElement('li');
+                    li.className = 'wifi-item';
+                    li.onclick = () => openPasswordModal(wifi.name, wifi.password);
+                    
+                    let iconClass = 'fa-wifi';
+                    let iconColor = 'var(--primary-color)';
+                    if(wifi.name.toLowerCase().includes('5g')) {
+                        iconColor = '#28a745';
+                    }
+
+                    li.innerHTML = `
+                        <div class="wifi-info">
+                            <i class="fas ${iconClass} wifi-icon" style="color: ${iconColor};"></i>
+                            <span class="wifi-name">${wifi.name}</span>
+                        </div>
+                        <button class="view-btn">দেখুন</button>
+                    `;
+                    listContainer.appendChild(li);
+                });
+            } else {
+                wifiCount = 0;
+                statCount.innerText = 0;
+                listContainer.innerHTML = '<p style="text-align:center; color:#999;">কোনো নেটওয়ার্ক পাওয়া যায়নি।</p>';
+            }
+        });
+
+        // মডাল কন্ট্রোল
+        window.openPasswordModal = function(name, pass) {
+            currentPassword = pass;
+            document.getElementById('modalWifiName').innerText = name;
+            document.getElementById('modalPassword').innerText = pass;
+            document.getElementById('passwordModal').classList.add('open');
+        }
+
+        window.closePasswordModal = function() {
+            document.getElementById('passwordModal').classList.remove('open');
+        }
+
+        window.copyFromModal = function() {
+            navigator.clipboard.writeText(currentPassword).then(() => {
+                const btn = document.querySelector('.copy-btn');
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-check"></i> কপি হয়েছে!';
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    closePasswordModal();
+                }, 1000);
+            });
+        }
+
+        // চেক পাসওয়ার্ড ফাংশনটি গ্লোবাল করা হয়েছে যাতে বাইরে থেকে কল করা যায়
+        window.verifyLogin = function(inputPass) {
+            return inputPass === globalCorrectPass;
+        }
+    </script>
+
+    <!-- সাধারণ স্ক্রিপ্ট (UI এর জন্য) -->
+    <script>
+        const SESSION_KEY = "app_authenticated";
+
+        window.onload = function() {
+            const isAuth = localStorage.getItem(SESSION_KEY);
+            if (isAuth === "true") showApp();
+            else showLockScreen();
+        };
+
+        function showLockScreen() {
+            document.getElementById('lock-screen').style.display = 'flex';
+            document.getElementById('main-app').style.display = 'none';
+        }
+        function showApp() {
+            document.getElementById('lock-screen').style.display = 'none';
+            document.getElementById('main-app').style.display = 'flex';
+            document.getElementById('loader').style.display = 'block';
+        }
+
+        function togglePassword() {
+            const input = document.getElementById('app-pass');
+            const icon = document.getElementById('togglePass');
+            if (input.type === "password") {
+                input.type = "text"; icon.classList.remove('fa-eye'); icon.classList.add('fa-eye-slash');
+            } else {
+                input.type = "password"; icon.classList.remove('fa-eye-slash'); icon.classList.add('fa-eye');
+            }
+        }
+
+        function checkPassword() {
+            const inputPass = document.getElementById('app-pass').value;
+            const errorMsg = document.getElementById('error-msg');
+            const card = document.querySelector('.lock-card');
+
+            // মডিউল থেকে ডিফাইন করা ফাংশন কল করা হচ্ছে
+            // যদি ফাংশনটি এখনো লোড না হয় (নেট স্লো হলে), তবে ডিফল্ট চেক
+            let isValid = false;
+            
+            if (window.verifyLogin) {
+                isValid = window.verifyLogin(inputPass);
+            } else {
+                // ফলব্যাক মেকানিজম (নেটওয়ার্ক সমস্যা হলে ডিফল্ট পাস)
+                if(inputPass === "3737") isValid = true;
+            }
+
+            if (isValid) {
+                localStorage.setItem(SESSION_KEY, "true");
+                showApp();
+                document.getElementById('app-pass').value = '';
+            } else {
+                errorMsg.style.opacity = '1';
+                card.classList.add('shake');
+                setTimeout(() => { card.classList.remove('shake'); errorMsg.style.opacity = '0'; }, 2000);
+            }
+        }
+
+        window.switchTab = function(tabName) {
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+
+            if (tabName === 'home') {
+                document.getElementById('home-page').classList.add('active');
+                document.querySelectorAll('.nav-item')[0].classList.add('active');
+            } else if (tabName === 'profile') {
+                document.getElementById('profile-page').classList.add('active');
+                document.querySelectorAll('.nav-item')[1].classList.add('active');
+            }
+        }
+
+        function logout() {
+            if(confirm('আপনি কি লগআউট করতে চান?')) {
+                localStorage.removeItem(SESSION_KEY);
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
